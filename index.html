@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NutriSnap AI - Calorie Counter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 1);
+        }
+
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div class="max-w-2xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-slate-900 mb-2">NutriSnap AI</h1>
+            <p class="text-slate-600">Upload a photo of your meal to estimate calories instantly.</p>
+        </header>
+
+        <!-- Main Upload Card -->
+        <div class="glass-card rounded-2xl p-6 shadow-xl mb-6">
+            <div id="dropZone" class="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-500 transition-colors bg-slate-50">
+                <input type="file" id="fileInput" accept="image/*" class="hidden">
+                <div id="uploadPrompt">
+                    <svg class="mx-auto h-12 w-12 text-slate-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                    <p class="text-lg font-semibold text-slate-700">Click to upload or drag and drop</p>
+                    <p class="text-sm text-slate-500 mt-1">PNG, JPG or WebP images</p>
+                </div>
+                <img id="imagePreview" class="hidden max-h-64 mx-auto rounded-lg shadow-md mb-4" src="" alt="Preview">
+            </div>
+
+            <button id="analyzeBtn" class="w-full mt-6 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed hidden">
+                Analyze Meal
+            </button>
+        </div>
+
+        <!-- Status Message -->
+        <div id="statusMessage" class="hidden mb-6 p-4 rounded-xl text-center font-medium"></div>
+
+        <!-- Results Display -->
+        <div id="resultsContainer" class="hidden space-y-4 fade-in">
+            <div class="glass-card rounded-2xl p-6 shadow-lg">
+                <h2 class="text-2xl font-bold text-slate-900 mb-4 border-b pb-2">Analysis Results</h2>
+                
+                <div id="nutritionGrid" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                    <!-- Dynamic Stats -->
+                </div>
+
+                <div class="space-y-4">
+                    <h3 class="font-semibold text-slate-800">Identified Items:</h3>
+                    <ul id="itemList" class="space-y-2 list-disc list-inside text-slate-700">
+                    </ul>
+                </div>
+
+                <div class="mt-6 p-4 bg-amber-50 rounded-lg border border-amber-100">
+                    <p class="text-xs text-amber-800 leading-relaxed italic">
+                        Disclaimer: Calorie counts are AI-generated estimates based on visual recognition and should not replace professional medical or dietary advice.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; // Environment provided
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const imagePreview = document.getElementById('imagePreview');
+        const uploadPrompt = document.getElementById('uploadPrompt');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const nutritionGrid = document.getElementById('nutritionGrid');
+        const itemList = document.getElementById('itemList');
+        const statusMessage = document.getElementById('statusMessage');
+
+        let base64Image = "";
+
+        // UI Event Listeners
+        dropZone.onclick = () => fileInput.click();
+        
+        fileInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) handleFile(file);
+        };
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                base64Image = e.target.result.split(',')[1];
+                imagePreview.src = e.target.result;
+                imagePreview.classList.remove('hidden');
+                uploadPrompt.classList.add('hidden');
+                analyzeBtn.classList.remove('hidden');
+                resultsContainer.classList.add('hidden');
+                statusMessage.classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Drag and Drop
+        dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('border-blue-500'); };
+        dropZone.ondragleave = () => dropZone.classList.remove('border-blue-500');
+        dropZone.ondrop = (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-blue-500');
+            if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+        };
+
+        async function callGeminiAI(imageData) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            const prompt = `Analyze this food image and provide nutritional data in JSON format:
+            {
+                "totalCalories": number,
+                "protein": "string with unit",
+                "carbs": "string with unit",
+                "fat": "string with unit",
+                "items": ["list of identified food items"],
+                "confidence": "high/medium/low"
+            }
+            Only return the JSON object, no other text.`;
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: prompt },
+                        { inlineData: { mimeType: "image/png", data: imageData } }
+                    ]
+                }],
+                generationConfig: {
+                    responseMimeType: "application/json"
+                }
+            };
+
+            let retries = 0;
+            const delays = [1000, 2000, 4000, 8000, 16000];
+
+            while (retries < 5) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) throw new Error('API Error');
+
+                    const data = await response.json();
+                    return JSON.parse(data.candidates[0].content.parts[0].text);
+                } catch (err) {
+                    if (retries === 4) throw err;
+                    await new Promise(r => setTimeout(r, delays[retries]));
+                    retries++;
+                }
+            }
+        }
+
+        analyzeBtn.onclick = async () => {
+            analyzeBtn.disabled = true;
+            analyzeBtn.innerHTML = '<span class="loader mr-2"></span> Analyzing...';
+            statusMessage.classList.add('hidden');
+
+            try {
+                const results = await callGeminiAI(base64Image);
+                displayResults(results);
+            } catch (err) {
+                statusMessage.textContent = "Error analyzing image. Please try again.";
+                statusMessage.className = "mb-6 p-4 rounded-xl text-center font-medium bg-red-100 text-red-700";
+                statusMessage.classList.remove('hidden');
+            } finally {
+                analyzeBtn.disabled = false;
+                analyzeBtn.innerText = 'Analyze Meal';
+            }
+        };
+
+        function displayResults(data) {
+            nutritionGrid.innerHTML = `
+                <div class="bg-blue-50 p-4 rounded-xl text-center">
+                    <p class="text-xs uppercase text-blue-600 font-bold mb-1">Calories</p>
+                    <p class="text-2xl font-bold text-blue-900">${data.totalCalories}</p>
+                </div>
+                <div class="bg-emerald-50 p-4 rounded-xl text-center">
+                    <p class="text-xs uppercase text-emerald-600 font-bold mb-1">Protein</p>
+                    <p class="text-2xl font-bold text-emerald-900">${data.protein}</p>
+                </div>
+                <div class="bg-amber-50 p-4 rounded-xl text-center">
+                    <p class="text-xs uppercase text-amber-600 font-bold mb-1">Carbs</p>
+                    <p class="text-2xl font-bold text-amber-900">${data.carbs}</p>
+                </div>
+                <div class="bg-rose-50 p-4 rounded-xl text-center">
+                    <p class="text-xs uppercase text-rose-600 font-bold mb-1">Fat</p>
+                    <p class="text-2xl font-bold text-rose-900">${data.fat}</p>
+                </div>
+            `;
+
+            itemList.innerHTML = data.items.map(item => `<li>${item}</li>`).join('');
+            
+            resultsContainer.classList.remove('hidden');
+            resultsContainer.scrollIntoView({ behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
